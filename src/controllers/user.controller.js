@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 
 const createUser = async (req, res) => {
-    const { contrasena } = req.body;
+    const passwordInput = req.body.contrasena || req.body.Contrasena || req.body.password;
     const rawEmail = req.body.email || req.body.Email || req.body.correo || req.body.Correo;
 
     if (!rawEmail || typeof rawEmail !== 'string' || !rawEmail.trim()) {
@@ -107,10 +107,11 @@ const createUser = async (req, res) => {
         newUser.telefono = newUser.telefono || newUser.Telefono;
         newUser.Telefono = newUser.telefono;
 
-        if (contrasena) {
+        if (passwordInput) {
             const salt = bcrypt.genSaltSync(10);
-            newUser.contrasena = bcrypt.hashSync(contrasena, salt);
-            newUser.Contrasena = newUser.contrasena;
+            const hashed = bcrypt.hashSync(passwordInput, salt);
+            newUser.contrasena = hashed;
+            newUser.Contrasena = hashed;
         }
 
         await newUser.save();
@@ -122,22 +123,22 @@ const createUser = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error('Error en createUser:', error);
         if (error.name === 'ValidationError') {
             return res.status(400).json({
                 ok: false,
-                msg: error.message
+                msg: Object.values(error.errors || {}).map(e => e.message).join(', ') || error.message
             });
         }
         if (error.code === 11000) {
             return res.status(400).json({
                 ok: false,
-                msg: 'El correo electrónico ya está registrado.'
+                msg: 'El correo o código único ya está registrado en el sistema.'
             });
         }
         res.status(500).json({
             ok: false,
-            msg: 'Error inesperado al crear el usuario. Hable con el administrador.'
+            msg: error.message || 'Error inesperado al crear el usuario. Hable con el administrador.'
         });
     }
 };

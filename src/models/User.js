@@ -27,6 +27,7 @@ const userSchema = new mongoose.Schema(
             type: String,
             required: [true, 'El correo electrónico es obligatorio'],
             unique: true,
+            sparse: true,
             trim: true,
             lowercase: true,
         },

@@ -2,10 +2,21 @@ const { check } = require('express-validator');
 const { validateFields } = require('./validateFields');
 const User = require('../models/User');
 
-const checkEmailExists = async (correo) => {
-    const emailExists = await User.findOne({ correo });
-    if (emailExists) {
-        throw new Error(`El correo ${correo} ya está registrado en el sistema`);
+const checkEmailExists = async (correo, { req }) => {
+    const val = correo || req.body?.email || req.body?.Email || req.body?.Correo;
+    if (val) {
+        const clean = String(val).trim().toLowerCase();
+        const emailExists = await User.findOne({
+            $or: [
+                { email: clean },
+                { Email: clean },
+                { correo: clean },
+                { Correo: clean }
+            ]
+        });
+        if (emailExists) {
+            throw new Error(`El correo ${clean} ya está registrado en el sistema`);
+        }
     }
 };
 
