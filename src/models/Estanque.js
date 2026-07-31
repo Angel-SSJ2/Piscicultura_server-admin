@@ -9,17 +9,17 @@ const estanqueSchema = new mongoose.Schema(
         },
         ubicacion: {
             type: String,
-            required: [true, 'La ubicación es obligatoria'],
+            default: 'Principal',
             trim: true,
         },
         capacidad: {
             type: Number,
-            required: [true, 'La capacidad (en litros/m3) es obligatoria'],
+            default: 1000,
             min: [0, 'La capacidad no puede ser negativa'],
         },
         especiePez: {
             type: String,
-            required: [true, 'La especie de pez es obligatoria'],
+            default: 'Tilapia del Nilo',
             trim: true,
         },
         estado: {
@@ -30,7 +30,6 @@ const estanqueSchema = new mongoose.Schema(
         usuarioId: {
             type: String,
             ref: 'User',
-            required: [true, 'El estanque debe pertenecer a un usuario'],
         },
         uniqueCode: {
             type: String,
@@ -44,6 +43,7 @@ const estanqueSchema = new mongoose.Schema(
     {
         timestamps: true,
         versionKey: false,
+        strict: false
     }
 );
 
