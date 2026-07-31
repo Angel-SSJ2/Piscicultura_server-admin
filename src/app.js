@@ -32,11 +32,10 @@ app.get('/api/v1/health', (req, res) => {
     });
 });
 
-// Definición de Rutas API
-app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1/users', userRoutes);
-app.use('/api/v1/estanques', estanqueRoutes);
-app.use('/api/v1/lecturas', lecturaRoutes);
-app.use('/api/v1/actividades', registroActividadRoutes);
+app.use(['/api/v1/auth', '/api/v1/Auth', '/api/auth', '/api/Auth'], authRoutes);
+app.use(['/api/v1/users', '/api/v1/Users', '/api/users', '/api/Users'], userRoutes);
+app.use(['/api/v1/estanques', '/api/v1/Estanques', '/api/estanques', '/api/Estanques'], estanqueRoutes);
+app.use(['/api/v1/lecturas', '/api/v1/Lecturas', '/api/lecturas', '/api/Lecturas'], lecturaRoutes);
+app.use(['/api/v1/actividades', '/api/v1/Actividades', '/api/actividades', '/api/Actividades'], registroActividadRoutes);
 
 module.exports = app;  
