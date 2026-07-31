@@ -16,10 +16,20 @@ const validateCreateUser = [
     check('correo').custom(checkEmailExists),
     check('telefono', 'El teléfono es obligatorio').not().isEmpty(),
     check('contrasena', 'La contraseña debe tener al menos 6 caracteres').isLength({ min: 6 }),
-    check('rol', 'El rol no es válido').optional().isIn(['Admin', 'User']),
+    check('rol', 'El rol no es válido').optional().isIn(['Admin', 'Boss', 'Worker', 'admin', 'boss', 'worker']),
+    validateFields
+];
+
+const validateUpdateUser = [
+    check('nombre', 'El nombre es obligatorio').optional().not().isEmpty(),
+    check('apellido', 'El apellido es obligatorio').optional().not().isEmpty(),
+    check('correo', 'Agrega un correo válido').optional().isEmail(),
+    check('telefono', 'El teléfono es obligatorio').optional().not().isEmpty(),
+    check('rol', 'El rol no es válido').optional().isIn(['Admin', 'Boss', 'Worker', 'admin', 'boss', 'worker']),
     validateFields
 ];
 
 module.exports = {
-    validateCreateUser
+    validateCreateUser,
+    validateUpdateUser
 };

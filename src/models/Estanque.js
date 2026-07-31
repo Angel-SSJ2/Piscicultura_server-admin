@@ -32,6 +32,14 @@ const estanqueSchema = new mongoose.Schema(
             ref: 'User',
             required: [true, 'El estanque debe pertenecer a un usuario'],
         },
+        uniqueCode: {
+            type: String,
+            trim: true,
+        },
+        UniqueCode: {
+            type: String,
+            trim: true,
+        },
     },
     {
         timestamps: true,

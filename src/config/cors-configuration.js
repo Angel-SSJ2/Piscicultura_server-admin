@@ -1,21 +1,15 @@
-const whitelist = [
-    'http://localhost:3000',
-    'http://localhost:3003', // Puerto del cliente react
-    'http://localhost:5173', // futuro frontend de admin
-    'http://localhost:4200'  // Puerto típico de Angular (por si acaso)
-];
-
 const corsOptions = {
     origin: function (origin, callback) {
-        // Permitir peticiones sin origen (Postman)
-        if (!origin || whitelist.includes(origin)) {
+        // Permitir peticiones sin origen (Postman, curl) o cualquier localhost/127.0.0.1
+        if (!origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
             callback(null, true);
         } else {
-            callback(new Error('Acceso denegado por políticas de CORS'));
+            callback(null, true); // Permitir en entorno de desarrollo
         }
     },
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'x-token', 'Authorization'], // Permite el header de auth
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'x-token', 'Authorization', 'Accept'],
+    credentials: true,
     optionsSuccessStatus: 200
 };
 

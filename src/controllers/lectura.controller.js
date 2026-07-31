@@ -1,4 +1,6 @@
 const Lectura = require('../models/Lectura');
+const Estanque = require('../models/Estanque');
+const { getPondQuery } = require('./estanque.controller');
 
 const createLectura = async (req, res) => {
     try {
@@ -12,23 +14,45 @@ const createLectura = async (req, res) => {
 
 const getLecturas = async (req, res) => {
     try {
-        const lecturas = await Lectura.find().populate('estanqueId', 'nombre ubicacion');
+        const callerRole = (req.role || req.user?.rol || req.user?.Rol || '').toLowerCase();
+        let query = {};
+
+        if (callerRole !== 'admin') {
+            const pondQuery = await getPondQuery(req);
+            const userEstanques = await Estanque.find(pondQuery).select('_id');
+            const estanqueIds = userEstanques.map(e => e._id);
+            query = { estanqueId: { $in: estanqueIds } };
+        }
+
+        const lecturas = await Lectura.find(query).populate('estanqueId', 'nombre ubicacion');
         res.json({ ok: true, lecturas });
     } catch (error) {
+        console.error("Error al obtener lecturas:", error);
         res.status(500).json({ ok: false, msg: 'Error al obtener lecturas' });
     }
 };
 
 const getLecturasByEstanque = async (req, res) => {
     try {
-        const lecturas = await Lectura.find({ estanqueId: req.params.estanqueId });
+        const callerRole = (req.role || req.user?.rol || req.user?.Rol || '').toLowerCase();
+        const { estanqueId } = req.params;
+
+        if (callerRole !== 'admin') {
+            const pondQuery = await getPondQuery(req);
+            const estanqueValido = await Estanque.findOne({ _id: estanqueId, ...pondQuery });
+            if (!estanqueValido) {
+                return res.status(403).json({ ok: false, msg: 'No tiene acceso a las lecturas de este estanque.' });
+            }
+        }
+
+        const lecturas = await Lectura.find({ estanqueId });
         res.json({ ok: true, lecturas });
     } catch (error) {
+        console.error("Error al obtener lecturas del estanque:", error);
         res.status(500).json({ ok: false, msg: 'Error al obtener lecturas del estanque' });
     }
 };
 
-// Se omiten Update y Delete completos por brevedad, y porque el historial de sensores rara vez se edita, pero aquí están las bases
 const deleteLectura = async (req, res) => {
     try {
         await Lectura.findByIdAndDelete(req.params.id);

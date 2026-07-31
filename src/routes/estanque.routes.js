@@ -4,18 +4,18 @@ const { validateCreateEstanque, validateUpdateEstanque } = require('../middlewar
 const { check } = require('express-validator');
 const { validateFields } = require('../middlewares/validateFields');
 const { validateJWT } = require('../middlewares/validateJWT');
-const { validateAdminRole } = require('../middlewares/validateRoles');
+const { validateBossOrAdminRole } = require('../middlewares/validateRoles');
 
 const router = Router();
 const validateMongoId = [ check('id', 'No es un ID válido').isMongoId(), validateFields ];
 
 router.use(validateJWT);
-router.use(validateAdminRole);
 
-router.post('/', validateCreateEstanque, createEstanque);
 router.get('/', getEstanques);
 router.get('/:id', validateMongoId, getEstanqueById);
-router.put('/:id', [...validateMongoId, ...validateUpdateEstanque], updateEstanque);
-router.delete('/:id', validateMongoId, deleteEstanque);
+
+router.post('/', [validateBossOrAdminRole, ...validateCreateEstanque], createEstanque);
+router.put('/:id', [validateBossOrAdminRole, ...validateMongoId, ...validateUpdateEstanque], updateEstanque);
+router.delete('/:id', [validateBossOrAdminRole, validateMongoId], deleteEstanque);
 
 module.exports = router;

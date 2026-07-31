@@ -49,11 +49,19 @@ const userSchema = new mongoose.Schema(
         },
         rol: {
             type: String,
-            enum: ['Admin', 'User', 'admin', 'user'],
+            enum: ['Admin', 'Boss', 'Worker', 'admin', 'boss', 'worker'],
         },
         Rol: {
             type: String,
-            enum: ['Admin', 'User', 'admin', 'user'],
+            enum: ['Admin', 'Boss', 'Worker', 'admin', 'boss', 'worker'],
+        },
+        uniqueCode: {
+            type: String,
+            trim: true,
+        },
+        UniqueCode: {
+            type: String,
+            trim: true,
         },
     },
     {

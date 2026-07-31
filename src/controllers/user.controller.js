@@ -3,12 +3,83 @@ const User = require('../models/User');
 
 const createUser = async (req, res) => {
     const { contrasena } = req.body;
+    const callerRole = (req.user?.rol || req.user?.Rol || '').toLowerCase();
+    const callerCode = req.user?.uniqueCode || req.user?.UniqueCode;
 
     try {
         const newUser = new User(req.body);
 
+        // Normalize roles and fields to support both casing forms
+        const targetRol = (newUser.rol || newUser.Rol || 'worker').toLowerCase();
+        
+        // If caller is boss, they can ONLY create workers
+        if (callerRole === 'boss' && targetRol !== 'worker') {
+            return res.status(403).json({
+                ok: false,
+                msg: 'Los usuarios con rol "boss" únicamente pueden registrar usuarios de tipo "worker".'
+            });
+        }
+
+        newUser.rol = targetRol;
+        newUser.Rol = targetRol;
+
+        // Generate uniqueCode for boss if not provided
+        if (targetRol === 'boss') {
+            let code = newUser.uniqueCode || newUser.UniqueCode;
+            if (!code) {
+                const generateCode = () => {
+                    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+                    let generated = '';
+                    for (let i = 0; i < 8; i++) {
+                        generated += chars.charAt(Math.floor(Math.random() * chars.length));
+                    }
+                    return generated;
+                };
+                code = generateCode();
+                while (await User.findOne({ $or: [{ uniqueCode: code }, { UniqueCode: code }] })) {
+                    code = generateCode();
+                }
+            }
+            newUser.uniqueCode = code;
+            newUser.UniqueCode = code;
+        } else if (targetRol === 'worker') {
+            let code = newUser.uniqueCode || newUser.UniqueCode || callerCode;
+            if (!code) {
+                return res.status(400).json({
+                    ok: false,
+                    msg: 'El código único del jefe es obligatorio para vincular al trabajador.'
+                });
+            }
+            const boss = await User.findOne({ 
+                $or: [{ rol: 'boss' }, { Rol: 'boss' }],
+                $or: [{ uniqueCode: code }, { UniqueCode: code }] 
+            });
+            if (!boss) {
+                return res.status(400).json({
+                    ok: false,
+                    msg: 'El código único del jefe no corresponde a ningún jefe existente.'
+                });
+            }
+            newUser.uniqueCode = code;
+            newUser.UniqueCode = code;
+        } else {
+            newUser.uniqueCode = undefined;
+            newUser.UniqueCode = undefined;
+        }
+
+        // Normalize database keys
+        newUser.nombre = newUser.nombre || newUser.Nombre;
+        newUser.Nombre = newUser.nombre;
+        newUser.apellido = newUser.apellido || newUser.Apellido;
+        newUser.Apellido = newUser.apellido;
+        newUser.correo = newUser.correo || newUser.Correo;
+        newUser.Correo = newUser.correo;
+        newUser.telefono = newUser.telefono || newUser.Telefono;
+        newUser.Telefono = newUser.telefono;
+
         const salt = bcrypt.genSaltSync(10);
         newUser.contrasena = bcrypt.hashSync(contrasena, salt);
+        newUser.Contrasena = newUser.contrasena;
 
         await newUser.save();
 
@@ -29,7 +100,40 @@ const createUser = async (req, res) => {
 
 const getUsers = async (req, res) => {
     try {
-        const usuarios = await User.find();
+        const { rol } = req.query;
+        const callerRole = (req.user?.rol || req.user?.Rol || '').toLowerCase();
+        const callerCode = req.user?.uniqueCode || req.user?.UniqueCode;
+
+        let query = {};
+        
+        if (callerRole === 'boss') {
+            // Bosses only see WORKERS linked to their unique code (excluding boss's own account)
+            query = {
+                $and: [
+                    {
+                        $or: [
+                            { uniqueCode: callerCode },
+                            { UniqueCode: callerCode }
+                        ]
+                    },
+                    {
+                        $or: [
+                            { rol: 'worker' },
+                            { Rol: 'worker' }
+                        ]
+                    }
+                ]
+            };
+        } else if (rol) {
+            query = { 
+                $or: [
+                    { rol: rol.toLowerCase() },
+                    { Rol: rol.toLowerCase() }
+                ]
+            };
+        }
+
+        const usuarios = await User.find(query);
 
         res.status(200).json({
             ok: true,
@@ -44,7 +148,94 @@ const getUsers = async (req, res) => {
     }
 };
 
+const updateUser = async (req, res) => {
+    const { id } = req.params;
+    const { contrasena, Contrasena, _id, ...fieldsToUpdate } = req.body;
+    const callerRole = (req.user?.rol || req.user?.Rol || '').toLowerCase();
+    const callerCode = req.user?.uniqueCode || req.user?.UniqueCode;
+
+    try {
+        const user = await User.findById(id);
+        if (!user) {
+            return res.status(404).json({
+                ok: false,
+                msg: 'Usuario no encontrado'
+            });
+        }
+
+        if (callerRole === 'boss') {
+            const userCode = user.uniqueCode || user.UniqueCode;
+            if (userCode !== callerCode) {
+                return res.status(403).json({
+                    ok: false,
+                    msg: 'No tiene permisos para modificar este usuario.'
+                });
+            }
+        }
+
+        if (fieldsToUpdate.nombre !== undefined) {
+            fieldsToUpdate.Nombre = fieldsToUpdate.nombre;
+        } else if (fieldsToUpdate.Nombre !== undefined) {
+            fieldsToUpdate.nombre = fieldsToUpdate.Nombre;
+        }
+
+        if (fieldsToUpdate.apellido !== undefined) {
+            fieldsToUpdate.Apellido = fieldsToUpdate.apellido;
+        } else if (fieldsToUpdate.Apellido !== undefined) {
+            fieldsToUpdate.apellido = fieldsToUpdate.Apellido;
+        }
+
+        if (fieldsToUpdate.correo !== undefined) {
+            const email = fieldsToUpdate.correo;
+            const emailExists = await User.findOne({ 
+                _id: { $ne: id },
+                $or: [{ correo: email }, { Correo: email }]
+            });
+            if (emailExists) {
+                return res.status(400).json({
+                    ok: false,
+                    msg: `El correo ${email} ya está registrado en el sistema`
+                });
+            }
+            fieldsToUpdate.Correo = email;
+            fieldsToUpdate.correo = email.toLowerCase();
+        }
+
+        if (fieldsToUpdate.telefono !== undefined) {
+            fieldsToUpdate.Telefono = fieldsToUpdate.telefono;
+        }
+
+        if (fieldsToUpdate.rol !== undefined) {
+            const newRol = fieldsToUpdate.rol.toLowerCase();
+            if (callerRole === 'boss' && newRol !== 'worker') {
+                return res.status(403).json({
+                    ok: false,
+                    msg: 'No puede cambiar el rol de un usuario a un valor distinto de worker.'
+                });
+            }
+            fieldsToUpdate.rol = newRol;
+            fieldsToUpdate.Rol = newRol;
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(id, fieldsToUpdate, { new: true });
+
+        res.status(200).json({
+            ok: true,
+            msg: 'Usuario actualizado exitosamente',
+            usuario: updatedUser
+        });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            ok: false,
+            msg: 'Error al actualizar el usuario'
+        });
+    }
+};
+
 module.exports = {
     createUser,
-    getUsers
+    getUsers,
+    updateUser
 };
