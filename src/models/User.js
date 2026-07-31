@@ -23,6 +23,18 @@ const userSchema = new mongoose.Schema(
             type: String,
             trim: true,
         },
+        email: {
+            type: String,
+            required: [true, 'El correo electrónico es obligatorio'],
+            unique: true,
+            trim: true,
+            lowercase: true,
+        },
+        Email: {
+            type: String,
+            trim: true,
+            lowercase: true,
+        },
         correo: {
             type: String,
             trim: true,
@@ -70,6 +82,18 @@ const userSchema = new mongoose.Schema(
         strict: false
     }
 );
+
+userSchema.pre('validate', function (next) {
+    const userEmail = this.email || this.Email || this.correo || this.Correo;
+    if (userEmail && typeof userEmail === 'string') {
+        const cleaned = userEmail.trim().toLowerCase();
+        this.email = cleaned;
+        this.Email = cleaned;
+        this.correo = cleaned;
+        this.Correo = cleaned;
+    }
+    next();
+});
 
 userSchema.methods.toJSON = function () {
     const { contrasena, ...user } = this.toObject();

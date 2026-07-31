@@ -3,11 +3,43 @@ const User = require('../models/User');
 
 const createUser = async (req, res) => {
     const { contrasena } = req.body;
+    const rawEmail = req.body.email || req.body.Email || req.body.correo || req.body.Correo;
+
+    if (!rawEmail || typeof rawEmail !== 'string' || !rawEmail.trim()) {
+        return res.status(400).json({
+            ok: false,
+            msg: 'El correo electrónico es obligatorio y debe venir incluido en la petición.'
+        });
+    }
+
+    const cleanEmail = rawEmail.trim().toLowerCase();
     const callerRole = (req.user?.rol || req.user?.Rol || '').toLowerCase();
     const callerCode = req.user?.uniqueCode || req.user?.UniqueCode;
 
     try {
+        const emailExists = await User.findOne({
+            $or: [
+                { email: cleanEmail },
+                { Email: cleanEmail },
+                { correo: cleanEmail },
+                { Correo: cleanEmail }
+            ]
+        });
+
+        if (emailExists) {
+            return res.status(400).json({
+                ok: false,
+                msg: `El correo ${cleanEmail} ya está registrado en el sistema.`
+            });
+        }
+
         const newUser = new User(req.body);
+
+        // Normalize email fields across all key variations
+        newUser.email = cleanEmail;
+        newUser.Email = cleanEmail;
+        newUser.correo = cleanEmail;
+        newUser.Correo = cleanEmail;
 
         // Normalize roles and fields to support both casing forms
         const targetRol = (newUser.rol || newUser.Rol || 'worker').toLowerCase();
@@ -72,14 +104,14 @@ const createUser = async (req, res) => {
         newUser.Nombre = newUser.nombre;
         newUser.apellido = newUser.apellido || newUser.Apellido;
         newUser.Apellido = newUser.apellido;
-        newUser.correo = newUser.correo || newUser.Correo;
-        newUser.Correo = newUser.correo;
         newUser.telefono = newUser.telefono || newUser.Telefono;
         newUser.Telefono = newUser.telefono;
 
-        const salt = bcrypt.genSaltSync(10);
-        newUser.contrasena = bcrypt.hashSync(contrasena, salt);
-        newUser.Contrasena = newUser.contrasena;
+        if (contrasena) {
+            const salt = bcrypt.genSaltSync(10);
+            newUser.contrasena = bcrypt.hashSync(contrasena, salt);
+            newUser.Contrasena = newUser.contrasena;
+        }
 
         await newUser.save();
 
@@ -91,6 +123,18 @@ const createUser = async (req, res) => {
 
     } catch (error) {
         console.error(error);
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                ok: false,
+                msg: error.message
+            });
+        }
+        if (error.code === 11000) {
+            return res.status(400).json({
+                ok: false,
+                msg: 'El correo electrónico ya está registrado.'
+            });
+        }
         res.status(500).json({
             ok: false,
             msg: 'Error inesperado al crear el usuario. Hable con el administrador.'
@@ -185,20 +229,34 @@ const updateUser = async (req, res) => {
             fieldsToUpdate.apellido = fieldsToUpdate.Apellido;
         }
 
-        if (fieldsToUpdate.correo !== undefined) {
-            const email = fieldsToUpdate.correo;
+        if (fieldsToUpdate.email !== undefined || fieldsToUpdate.correo !== undefined || fieldsToUpdate.Correo !== undefined || fieldsToUpdate.Email !== undefined) {
+            const emailVal = fieldsToUpdate.email || fieldsToUpdate.correo || fieldsToUpdate.Correo || fieldsToUpdate.Email;
+            if (!emailVal || typeof emailVal !== 'string' || !emailVal.trim()) {
+                return res.status(400).json({
+                    ok: false,
+                    msg: 'El correo electrónico no puede estar vacío'
+                });
+            }
+            const cleanEmail = emailVal.trim().toLowerCase();
             const emailExists = await User.findOne({ 
                 _id: { $ne: id },
-                $or: [{ correo: email }, { Correo: email }]
+                $or: [
+                    { email: cleanEmail },
+                    { Email: cleanEmail },
+                    { correo: cleanEmail },
+                    { Correo: cleanEmail }
+                ]
             });
             if (emailExists) {
                 return res.status(400).json({
                     ok: false,
-                    msg: `El correo ${email} ya está registrado en el sistema`
+                    msg: `El correo ${cleanEmail} ya está registrado en el sistema`
                 });
             }
-            fieldsToUpdate.Correo = email;
-            fieldsToUpdate.correo = email.toLowerCase();
+            fieldsToUpdate.email = cleanEmail;
+            fieldsToUpdate.Email = cleanEmail;
+            fieldsToUpdate.correo = cleanEmail;
+            fieldsToUpdate.Correo = cleanEmail;
         }
 
         if (fieldsToUpdate.telefono !== undefined) {
