@@ -84,7 +84,7 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-userSchema.pre('validate', function (next) {
+userSchema.pre('validate', function () {
     const userEmail = this.email || this.Email || this.correo || this.Correo;
     if (userEmail && typeof userEmail === 'string') {
         const cleaned = userEmail.trim().toLowerCase();
@@ -93,7 +93,6 @@ userSchema.pre('validate', function (next) {
         this.correo = cleaned;
         this.Correo = cleaned;
     }
-    next();
 });
 
 userSchema.methods.toJSON = function () {
